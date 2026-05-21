@@ -1,0 +1,148 @@
+{
+  "description": "Ground truth event annotations for CV pipeline validation. Contains known pocket and collision events with precise frame timestamps.",
+  "video_fps": 30,
+  "total_frames": 900,
+  "duration_seconds": 30.0,
+  "table_config": {
+    "bounds": {
+      "x_min": 100,
+      "x_max": 1180,
+      "y_min": 50,
+      "y_max": 670
+    },
+    "pockets": [
+      {"name": "corner_tl", "position": [100, 50], "radius": 40},
+      {"name": "corner_tr", "position": [1180, 50], "radius": 40},
+      {"name": "side_t", "position": [640, 50], "radius": 40},
+      {"name": "corner_bl", "position": [100, 670], "radius": 40},
+      {"name": "corner_br", "position": [1180, 670], "radius": 40},
+      {"name": "side_b", "position": [640, 670], "radius": 40}
+    ]
+  },
+  "events": [
+    {
+      "type": "collision",
+      "frame_id": 45,
+      "timestamp": 1.5,
+      "track_ids": [0, 3],
+      "position": [500, 350],
+      "description": "Cue ball hits ball #3 (first shot)"
+    },
+    {
+      "type": "collision",
+      "frame_id": 52,
+      "timestamp": 1.73,
+      "track_ids": [3, 7],
+      "position": [650, 300],
+      "description": "Ball #3 hits ball #7 after cue contact"
+    },
+    {
+      "type": "pocket",
+      "frame_id": 100,
+      "timestamp": 3.33,
+      "track_id": 5,
+      "pocket": "corner_tl",
+      "exit_position": [95, 45],
+      "description": "Ball #5 pocketed in top-left corner"
+    },
+    {
+      "type": "collision",
+      "frame_id": 180,
+      "timestamp": 6.0,
+      "track_ids": [0, 9],
+      "position": [700, 400],
+      "description": "Cue ball hits ball #9 (second shot)"
+    },
+    {
+      "type": "collision",
+      "frame_id": 188,
+      "timestamp": 6.27,
+      "track_ids": [9, 12],
+      "position": [850, 350],
+      "description": "Ball #9 hits ball #12 after cue contact"
+    },
+    {
+      "type": "pocket",
+      "frame_id": 220,
+      "timestamp": 7.33,
+      "track_id": 12,
+      "pocket": "corner_br",
+      "exit_position": [1185, 675],
+      "description": "Ball #12 pocketed in bottom-right corner"
+    },
+    {
+      "type": "collision",
+      "frame_id": 350,
+      "timestamp": 11.67,
+      "track_ids": [0, 1],
+      "position": [400, 300],
+      "description": "Cue ball hits ball #1 (third shot)"
+    },
+    {
+      "type": "pocket",
+      "frame_id": 400,
+      "timestamp": 13.33,
+      "track_id": 1,
+      "pocket": "side_b",
+      "exit_position": [640, 675],
+      "description": "Ball #1 pocketed in bottom side pocket"
+    },
+    {
+      "type": "collision",
+      "frame_id": 520,
+      "timestamp": 17.33,
+      "track_ids": [0, 14],
+      "position": [600, 250],
+      "description": "Cue ball hits ball #14 (fourth shot)"
+    },
+    {
+      "type": "collision",
+      "frame_id": 528,
+      "timestamp": 17.6,
+      "track_ids": [14, 8],
+      "position": [750, 200],
+      "description": "Ball #14 hits ball #8 after cue contact"
+    },
+    {
+      "type": "pocket",
+      "frame_id": 580,
+      "timestamp": 19.33,
+      "track_id": 14,
+      "pocket": "corner_tr",
+      "exit_position": [1185, 45],
+      "description": "Ball #14 pocketed in top-right corner"
+    },
+    {
+      "type": "collision",
+      "frame_id": 700,
+      "timestamp": 23.33,
+      "track_ids": [0, 6],
+      "position": [550, 450],
+      "description": "Cue ball hits ball #6 (fifth shot)"
+    },
+    {
+      "type": "collision",
+      "frame_id": 710,
+      "timestamp": 23.67,
+      "track_ids": [6, 11],
+      "position": [700, 500],
+      "description": "Ball #6 hits ball #11 after cue contact"
+    },
+    {
+      "type": "pocket",
+      "frame_id": 750,
+      "timestamp": 25.0,
+      "track_id": 6,
+      "pocket": "corner_bl",
+      "exit_position": [95, 675],
+      "description": "Ball #6 pocketed in bottom-left corner"
+    }
+  ],
+  "summary": {
+    "total_collisions": 8,
+    "total_pockets": 5,
+    "pocketed_balls": [5, 12, 1, 14, 6],
+    "pockets_used": ["corner_tl", "corner_br", "side_b", "corner_tr", "corner_bl"],
+    "shots_taken": 5
+  }
+}

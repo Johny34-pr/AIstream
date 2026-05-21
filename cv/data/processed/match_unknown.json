@@ -1,0 +1,17 @@
+{
+  "match_id": "unknown",
+  "export_timestamp": 1779285824.934603,
+  "events": [],
+  "stats": {
+    "match_id": "",
+    "balls_on_table": 16,
+    "pockets": {
+      "1": 0,
+      "2": 0
+    },
+    "shots_taken": 0,
+    "avg_shot_duration": 0.0,
+    "total_collisions": 0,
+    "current_player": 1
+  }
+}

@@ -1,0 +1,139 @@
+{
+  "description": "Labeled test dataset for CV pipeline validation. Contains 10 frames with ground truth bounding boxes covering various billiard table scenarios.",
+  "image_width": 1280,
+  "image_height": 720,
+  "ball_diameter_px": 40,
+  "class_mapping": {
+    "0": "cue_ball",
+    "1": "solid",
+    "2": "stripe"
+  },
+  "frames": [
+    {
+      "frame_id": 1,
+      "description": "Clear view - 5 balls visible, well separated, good lighting",
+      "scenario": "clear_view",
+      "ground_truth": [
+        {"bbox": [400, 300, 40, 40], "class_id": 0, "ball_number": 0, "confidence_expected": 0.95},
+        {"bbox": [600, 200, 40, 40], "class_id": 1, "ball_number": 1, "confidence_expected": 0.92},
+        {"bbox": [800, 350, 40, 40], "class_id": 1, "ball_number": 3, "confidence_expected": 0.93},
+        {"bbox": [500, 450, 40, 40], "class_id": 2, "ball_number": 9, "confidence_expected": 0.91},
+        {"bbox": [700, 500, 40, 40], "class_id": 2, "ball_number": 11, "confidence_expected": 0.90}
+      ]
+    },
+    {
+      "frame_id": 2,
+      "description": "Full table - all 16 balls visible in starting triangle formation",
+      "scenario": "full_table",
+      "ground_truth": [
+        {"bbox": [350, 360, 40, 40], "class_id": 0, "ball_number": 0, "confidence_expected": 0.95},
+        {"bbox": [800, 340, 40, 40], "class_id": 1, "ball_number": 1, "confidence_expected": 0.90},
+        {"bbox": [822, 320, 40, 40], "class_id": 1, "ball_number": 2, "confidence_expected": 0.88},
+        {"bbox": [822, 360, 40, 40], "class_id": 2, "ball_number": 9, "confidence_expected": 0.87},
+        {"bbox": [844, 300, 40, 40], "class_id": 1, "ball_number": 3, "confidence_expected": 0.86},
+        {"bbox": [844, 340, 40, 40], "class_id": 2, "ball_number": 10, "confidence_expected": 0.85},
+        {"bbox": [844, 380, 40, 40], "class_id": 1, "ball_number": 4, "confidence_expected": 0.84},
+        {"bbox": [866, 280, 40, 40], "class_id": 2, "ball_number": 11, "confidence_expected": 0.83},
+        {"bbox": [866, 320, 40, 40], "class_id": 1, "ball_number": 5, "confidence_expected": 0.82},
+        {"bbox": [866, 360, 40, 40], "class_id": 2, "ball_number": 12, "confidence_expected": 0.81},
+        {"bbox": [866, 400, 40, 40], "class_id": 1, "ball_number": 6, "confidence_expected": 0.80},
+        {"bbox": [888, 260, 40, 40], "class_id": 2, "ball_number": 13, "confidence_expected": 0.79},
+        {"bbox": [888, 300, 40, 40], "class_id": 1, "ball_number": 7, "confidence_expected": 0.78},
+        {"bbox": [888, 340, 40, 40], "class_id": 2, "ball_number": 14, "confidence_expected": 0.77},
+        {"bbox": [888, 380, 40, 40], "class_id": 1, "ball_number": 8, "confidence_expected": 0.76},
+        {"bbox": [888, 420, 40, 40], "class_id": 2, "ball_number": 15, "confidence_expected": 0.75}
+      ]
+    },
+    {
+      "frame_id": 3,
+      "description": "Partial occlusion - 2 balls overlapping, one partially hidden",
+      "scenario": "partial_occlusion",
+      "ground_truth": [
+        {"bbox": [400, 300, 40, 40], "class_id": 0, "ball_number": 0, "confidence_expected": 0.94},
+        {"bbox": [550, 350, 40, 40], "class_id": 1, "ball_number": 1, "confidence_expected": 0.90},
+        {"bbox": [570, 340, 40, 40], "class_id": 1, "ball_number": 2, "confidence_expected": 0.70},
+        {"bbox": [750, 400, 40, 40], "class_id": 2, "ball_number": 9, "confidence_expected": 0.92}
+      ]
+    },
+    {
+      "frame_id": 4,
+      "description": "Ball near pocket - ball at edge of table boundary (corner_tl)",
+      "scenario": "near_pocket",
+      "ground_truth": [
+        {"bbox": [400, 360, 40, 40], "class_id": 0, "ball_number": 0, "confidence_expected": 0.95},
+        {"bbox": [115, 60, 40, 40], "class_id": 1, "ball_number": 5, "confidence_expected": 0.85},
+        {"bbox": [600, 300, 40, 40], "class_id": 1, "ball_number": 3, "confidence_expected": 0.92},
+        {"bbox": [900, 500, 40, 40], "class_id": 2, "ball_number": 12, "confidence_expected": 0.91}
+      ]
+    },
+    {
+      "frame_id": 5,
+      "description": "Collision scenario - two balls very close together (approaching)",
+      "scenario": "collision",
+      "ground_truth": [
+        {"bbox": [400, 350, 40, 40], "class_id": 0, "ball_number": 0, "confidence_expected": 0.95},
+        {"bbox": [600, 300, 40, 40], "class_id": 1, "ball_number": 1, "confidence_expected": 0.93},
+        {"bbox": [630, 300, 40, 40], "class_id": 1, "ball_number": 2, "confidence_expected": 0.91},
+        {"bbox": [800, 450, 40, 40], "class_id": 2, "ball_number": 10, "confidence_expected": 0.90}
+      ]
+    },
+    {
+      "frame_id": 6,
+      "description": "Sparse table - only 3 balls remaining (end game scenario)",
+      "scenario": "sparse",
+      "ground_truth": [
+        {"bbox": [500, 400, 40, 40], "class_id": 0, "ball_number": 0, "confidence_expected": 0.96},
+        {"bbox": [300, 250, 40, 40], "class_id": 1, "ball_number": 8, "confidence_expected": 0.94},
+        {"bbox": [900, 500, 40, 40], "class_id": 2, "ball_number": 15, "confidence_expected": 0.93}
+      ]
+    },
+    {
+      "frame_id": 7,
+      "description": "Cluster - 4 balls tightly grouped after break shot",
+      "scenario": "cluster",
+      "ground_truth": [
+        {"bbox": [400, 350, 40, 40], "class_id": 0, "ball_number": 0, "confidence_expected": 0.94},
+        {"bbox": [640, 340, 40, 40], "class_id": 1, "ball_number": 1, "confidence_expected": 0.85},
+        {"bbox": [660, 320, 40, 40], "class_id": 2, "ball_number": 9, "confidence_expected": 0.82},
+        {"bbox": [680, 340, 40, 40], "class_id": 1, "ball_number": 3, "confidence_expected": 0.80},
+        {"bbox": [660, 360, 40, 40], "class_id": 2, "ball_number": 11, "confidence_expected": 0.78}
+      ]
+    },
+    {
+      "frame_id": 8,
+      "description": "Ball in motion - cue ball with motion blur (slightly elongated bbox)",
+      "scenario": "motion_blur",
+      "ground_truth": [
+        {"bbox": [450, 350, 48, 40], "class_id": 0, "ball_number": 0, "confidence_expected": 0.80},
+        {"bbox": [700, 250, 40, 40], "class_id": 1, "ball_number": 2, "confidence_expected": 0.92},
+        {"bbox": [800, 400, 40, 40], "class_id": 2, "ball_number": 14, "confidence_expected": 0.91},
+        {"bbox": [300, 500, 40, 40], "class_id": 1, "ball_number": 7, "confidence_expected": 0.93}
+      ]
+    },
+    {
+      "frame_id": 9,
+      "description": "Edge positions - balls near all four table edges",
+      "scenario": "edge_positions",
+      "ground_truth": [
+        {"bbox": [640, 360, 40, 40], "class_id": 0, "ball_number": 0, "confidence_expected": 0.95},
+        {"bbox": [120, 360, 40, 40], "class_id": 1, "ball_number": 1, "confidence_expected": 0.88},
+        {"bbox": [1140, 360, 40, 40], "class_id": 1, "ball_number": 4, "confidence_expected": 0.87},
+        {"bbox": [640, 70, 40, 40], "class_id": 2, "ball_number": 10, "confidence_expected": 0.86},
+        {"bbox": [640, 640, 40, 40], "class_id": 2, "ball_number": 13, "confidence_expected": 0.85}
+      ]
+    },
+    {
+      "frame_id": 10,
+      "description": "Mixed scenario - various distances, one ball exiting pocket area",
+      "scenario": "mixed",
+      "ground_truth": [
+        {"bbox": [500, 350, 40, 40], "class_id": 0, "ball_number": 0, "confidence_expected": 0.94},
+        {"bbox": [200, 200, 40, 40], "class_id": 1, "ball_number": 2, "confidence_expected": 0.91},
+        {"bbox": [900, 150, 40, 40], "class_id": 2, "ball_number": 9, "confidence_expected": 0.90},
+        {"bbox": [750, 500, 40, 40], "class_id": 1, "ball_number": 6, "confidence_expected": 0.89},
+        {"bbox": [1170, 55, 40, 40], "class_id": 1, "ball_number": 5, "confidence_expected": 0.75},
+        {"bbox": [400, 600, 40, 40], "class_id": 2, "ball_number": 14, "confidence_expected": 0.88}
+      ]
+    }
+  ]
+}

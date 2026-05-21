@@ -1,0 +1,49 @@
+:root {
+  --bg: rgba(0, 0, 0, 0.6);
+  --fg: #ffffff;
+  --accent: #00d4a6;
+  --font: "Trebuchet MS", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  color: var(--fg);
+  background: transparent;
+}
+
+#overlay {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  padding: 12px 16px;
+  background: var(--bg);
+  border-radius: 8px;
+  min-width: 220px;
+}
+
+#status {
+  font-size: 12px;
+  opacity: 0.8;
+  margin-bottom: 8px;
+}
+
+#scoreboard {
+  display: flex;
+  gap: 16px;
+}
+
+.player .label {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.player .score {
+  font-size: 28px;
+  font-weight: bold;
+  color: var(--accent);
+}

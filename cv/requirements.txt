@@ -1,0 +1,19 @@
+# Core
+opencv-python
+numpy
+ultralytics
+torch
+pyyaml
+filterpy
+scipy
+
+# Messaging
+websockets
+pydantic
+
+# Testing
+pytest
+pytest-cov
+
+# Optional (alternative models)
+tensorflow
