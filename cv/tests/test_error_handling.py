@@ -1,12 +1,10 @@
-"""Integration tests for error handling (Task 16.2).
+"""Integration tests for error handling.
 
 Tests verify pipeline-level error handling behavior:
 1. Pipeline exits with code 1 when model weights file doesn't exist
 2. Pipeline handles corrupted/invalid video file gracefully
 3. Pipeline continues processing when WebSocket connection fails
 4. Error messages include descriptive context (file paths, error types)
-
-Requirements: 19.1, 19.2, 19.3, 15.6
 """
 
 import logging
@@ -21,7 +19,7 @@ from cv.src.config import AppConfig, CameraConfig, ModelConfig, RuntimeConfig, T
 
 
 class TestMissingModelWeights:
-    """Test pipeline behavior with detector initialization failure (Req 19.1).
+    """Test pipeline behavior with detector initialization failure.
     
     Note: The color-based detector doesn't require model weights, so we test
     that the pipeline handles detector initialization failures gracefully
@@ -78,7 +76,7 @@ class TestMissingModelWeights:
 
 
 class TestCorruptedVideoFile:
-    """Test pipeline behavior with corrupted/invalid video file (Req 19.2)."""
+    """Test pipeline behavior with corrupted/invalid video file."""
 
     @patch("cv.src.pipeline.pipeline.Exporter")
     @patch("cv.src.pipeline.pipeline.StatsEngine")
@@ -204,7 +202,7 @@ class TestCorruptedVideoFile:
 
 
 class TestWebSocketConnectionFailure:
-    """Test pipeline behavior with WebSocket connection failure (Req 19.3)."""
+    """Test pipeline behavior with WebSocket connection failure."""
 
     @patch("cv.src.pipeline.pipeline.cv2")
     @patch("cv.src.pipeline.pipeline.Detector")
@@ -308,7 +306,7 @@ class TestWebSocketConnectionFailure:
 
 
 class TestDescriptiveErrorMessages:
-    """Test that error messages include descriptive context (Req 15.6, 19.1-19.3)."""
+    """Test that error messages include descriptive context."""
 
     @patch("cv.src.pipeline.pipeline.Detector")
     @patch("cv.src.pipeline.pipeline.FrameSource")

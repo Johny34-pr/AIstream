@@ -155,3 +155,26 @@ class TestDetectorInference:
         
         result = detector.detect(frame)
         assert len(result) == 0
+
+    def test_ai_classifier_classifies_ball_patches(self):
+        """BilliardAIClassifier CNN classifies red, yellow, and white ball patches."""
+        import cv2
+        from cv.src.pipeline.ai_classifier import BilliardAIClassifier
+
+        clf = BilliardAIClassifier()
+        assert clf.is_ready
+
+        def make_patch(rgb):
+            p = np.full((16, 16, 3), (30, 150, 80), dtype=np.uint8)
+            cv2.circle(p, (8, 8), 6, rgb, -1)
+            return p
+
+        preds = clf.classify_patches([
+            make_patch((245, 245, 245)),  # white ball
+            make_patch((245, 210, 30)),   # yellow ball
+            make_patch((230, 25, 25)),    # red ball
+        ])
+        assert len(preds) == 3
+        assert preds[0][0] == "white_ball"
+        assert preds[1][0] == "yellow_ball"
+        assert preds[2][0] == "red_ball"

@@ -46,13 +46,13 @@ class TableConfig:
         "y_min": 50,
         "y_max": 670
     })
-    game_type: str = "5pin"  # "5pin" (birilli, no pockets) or "pool" (with pockets)
+    game_type: str = "5pin"  # "5pin" (Magyar bábus biliárd: 2-3-5-3-2)
     pins: List[Dict[str, any]] = field(default_factory=lambda: [
-        {"name": "center", "position": [340, 560], "radius": 15},
-        {"name": "front_left", "position": [600, 320], "radius": 15},
-        {"name": "front_right", "position": [680, 320], "radius": 15},
-        {"name": "back_left", "position": [600, 400], "radius": 15},
-        {"name": "back_right", "position": [680, 400], "radius": 15},
+        {"name": "pin_1", "position": [761, 783], "radius": 15, "value": 2, "color": "white"},
+        {"name": "pin_2", "position": [803, 783], "radius": 15, "value": 3, "color": "white"},
+        {"name": "pin_3", "position": [846, 783], "radius": 15, "value": 5, "color": "red"},
+        {"name": "pin_4", "position": [889, 783], "radius": 15, "value": 3, "color": "white"},
+        {"name": "pin_5", "position": [931, 783], "radius": 15, "value": 2, "color": "white"},
     ])
     pockets: List[Dict[str, any]] = field(default_factory=lambda: [])
     collision_threshold: float = 35.0  # pixels
@@ -66,7 +66,7 @@ class RuntimeConfig:
     debug: bool = False
     output_dir: str = "data/processed"
     log_level: str = "INFO"
-    log_file: str = "logs/pipeline.log"
+    log_file: str = ""
 
 
 @dataclass
@@ -79,15 +79,11 @@ class AppConfig:
 
 
 def setup_logging(config: RuntimeConfig) -> None:
-    """Configure logging with file and console handlers.
+    """Configure logging with optional file and console handlers.
     
     Args:
         config: Runtime configuration containing log settings
     """
-    # Create logs directory if it doesn't exist
-    log_path = Path(config.log_file)
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-    
     # Convert log level string to logging constant
     log_level = getattr(logging, config.log_level.upper(), logging.INFO)
     
@@ -95,10 +91,11 @@ def setup_logging(config: RuntimeConfig) -> None:
     log_format = '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
     
     # Set up handlers
-    handlers = [
-        logging.FileHandler(config.log_file),
-        logging.StreamHandler(sys.stdout)
-    ]
+    handlers: List[logging.Handler] = [logging.StreamHandler(sys.stdout)]
+    if config.log_file:
+        log_path = Path(config.log_file)
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        handlers.insert(0, logging.FileHandler(config.log_file))
     
     # Configure root logger
     logging.basicConfig(
@@ -108,7 +105,7 @@ def setup_logging(config: RuntimeConfig) -> None:
     )
     
     logger = logging.getLogger(__name__)
-    logger.info(f"Logging configured: level={config.log_level}, file={config.log_file}")
+    logger.info(f"Logging configured: level={config.log_level}, file={config.log_file or 'disabled'}")
 
 
 def load_config(path: Optional[str] = None) -> AppConfig:

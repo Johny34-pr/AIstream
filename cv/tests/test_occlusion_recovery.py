@@ -1,6 +1,6 @@
-"""Unit tests for occlusion recovery logic (Task 6.4).
+"""Unit tests for occlusion recovery logic.
 
-This module tests the specific occlusion recovery requirements:
+This module tests the occlusion recovery behavior:
 - Maintain tracks for up to 30 frames without detection
 - Use velocity prediction during occlusion
 - Reassign original ID when ball reappears within predicted region (IoU > 0.5)
@@ -16,10 +16,7 @@ class TestOcclusionRecovery:
     """Test occlusion recovery functionality."""
     
     def test_track_maintained_during_short_occlusion(self):
-        """Verify track is maintained for up to 30 frames without detection.
-        
-        Requirements: 5.3, 14.1
-        """
+        """Verify track is maintained for up to 30 frames without detection."""
         tracker = Tracker()
         
         # Frame 1: Detect ball
@@ -44,10 +41,7 @@ class TestOcclusionRecovery:
         assert tracks31[0].frames_since_update == 30
     
     def test_track_marked_inactive_after_30_frames(self):
-        """Verify track is marked inactive after more than 30 frames without detection.
-        
-        Requirements: 14.3
-        """
+        """Verify track is marked inactive after more than 30 frames without detection."""
         tracker = Tracker()
         
         # Frame 1: Detect ball
@@ -66,10 +60,7 @@ class TestOcclusionRecovery:
         assert tracks[0].frames_since_update == 31
     
     def test_velocity_prediction_during_occlusion(self):
-        """Verify velocity prediction is used during occlusion.
-        
-        Requirements: 5.3, 14.1
-        """
+        """Verify velocity prediction is used during occlusion."""
         tracker = Tracker()
         
         # Frames 1-5: Ball moving with constant velocity (10 pixels/frame to the right)
@@ -100,10 +91,7 @@ class TestOcclusionRecovery:
         assert len(tracks[0].trajectory) > 5
     
     def test_original_id_reassigned_with_high_iou(self):
-        """Verify original ID is reassigned when ball reappears with IoU > 0.5.
-        
-        Requirements: 5.4, 14.2
-        """
+        """Verify original ID is reassigned when ball reappears with IoU > 0.5."""
         tracker = Tracker()
         
         # Frame 1: Detect ball
@@ -127,10 +115,7 @@ class TestOcclusionRecovery:
         assert tracks11[0].is_active == True
     
     def test_new_id_assigned_with_low_iou(self):
-        """Verify new ID is assigned when ball reappears far from predicted position (IoU < 0.5).
-        
-        Requirements: 5.4, 14.2
-        """
+        """Verify new ID is assigned when ball reappears far from predicted position (IoU < 0.5)."""
         tracker = Tracker()
         
         # Frame 1: Detect ball
@@ -158,10 +143,7 @@ class TestOcclusionRecovery:
         assert new_track.frames_since_update == 0
     
     def test_occlusion_recovery_with_moving_ball(self):
-        """Verify occlusion recovery works with a moving ball using velocity prediction.
-        
-        Requirements: 5.3, 5.4, 14.1, 14.2
-        """
+        """Verify occlusion recovery works with a moving ball using velocity prediction."""
         tracker = Tracker()
         
         # Frames 1-5: Ball moving with constant velocity (10 pixels/frame to the right)
@@ -199,10 +181,7 @@ class TestOcclusionRecovery:
         assert tracks11[0].frames_since_update == 0
     
     def test_multiple_balls_occlusion_recovery(self):
-        """Verify occlusion recovery works correctly with multiple balls.
-        
-        Requirements: 5.3, 5.4, 14.1, 14.2
-        """
+        """Verify occlusion recovery works correctly with multiple balls."""
         tracker = Tracker()
         
         # Frame 1: Detect two balls
@@ -247,10 +226,7 @@ class TestOcclusionRecovery:
         assert ball1_track.frames_since_update == 0
     
     def test_occlusion_recovery_iou_threshold(self):
-        """Verify occlusion recovery uses IoU > 0.5 threshold.
-        
-        Requirements: 14.2
-        """
+        """Verify occlusion recovery uses IoU > 0.5 threshold."""
         tracker = Tracker()
         
         # Verify the occlusion recovery threshold is set correctly
@@ -290,10 +266,7 @@ class TestOcclusionRecoveryEdgeCases:
     """Test edge cases for occlusion recovery."""
     
     def test_occlusion_at_boundary_30_frames(self):
-        """Verify behavior at exactly 30 frames of occlusion.
-        
-        Requirements: 5.3, 14.1
-        """
+        """Verify behavior at exactly 30 frames of occlusion."""
         tracker = Tracker()
         
         # Frame 1: Detect ball
@@ -319,10 +292,7 @@ class TestOcclusionRecoveryEdgeCases:
         assert tracks32[0].frames_since_update == 0
     
     def test_occlusion_beyond_30_frames(self):
-        """Verify track becomes inactive after 30 frames and new ID is assigned.
-        
-        Requirements: 14.3
-        """
+        """Verify track becomes inactive after 30 frames and new ID is assigned."""
         tracker = Tracker()
         
         # Frame 1: Detect ball
@@ -348,10 +318,7 @@ class TestOcclusionRecoveryEdgeCases:
         # The key requirement is that the track was marked inactive after 30 frames
     
     def test_trajectory_maintained_during_occlusion(self):
-        """Verify trajectory history is maintained during occlusion.
-        
-        Requirements: 5.3, 6.1
-        """
+        """Verify trajectory history is maintained during occlusion."""
         tracker = Tracker()
         
         # Frame 1: Detect ball

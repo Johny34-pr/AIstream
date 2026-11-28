@@ -1,4 +1,4 @@
-"""Performance benchmark test for the CV pipeline (Task 18.4).
+"""Performance benchmark test for the CV pipeline.
 
 Runs the pipeline on the sample video and measures:
 - Average frame processing time
@@ -8,8 +8,6 @@ Runs the pipeline on the sample video and measures:
 Asserts performance targets based on available hardware:
 - GPU: avg_frame_time < 500ms, FPS >= 20
 - CPU: avg_frame_time < 1000ms, FPS >= 10
-
-Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 17.5
 """
 
 import sys
@@ -61,8 +59,6 @@ MAX_FRAMES = 100  # Limit to 100 frames for reasonable test time
 @skip_no_deps
 def test_pipeline_performance_benchmark():
     """Run pipeline on sample video and assert performance targets.
-
-    Validates: Requirements 13.1, 13.2, 13.3, 13.4, 13.5, 17.5
 
     Measures per-frame processing time across detection, tracking,
     event detection, and stats computation. Asserts latency and

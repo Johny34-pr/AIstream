@@ -6,24 +6,26 @@ camera:
   source: "data/samples/sample.mp4"                # Video file path or camera index (e.g., "0" for webcam)
   width: 1920                                      # Target frame width in pixels
   height: 1080                                     # Target frame height in pixels
-  fps: 30                                          # Target frames per second
+  fps: 60                                          # Target frames per second (supports 1080p60 live analysis)
   preprocessing_mode: "letterbox"                  # Frame preprocessing mode: "letterbox" (preserve aspect ratio with black bars) or "crop" (fill target size, may crop edges)
 
-# Detection Model Configuration
+# Detection Model Configuration (AI: YOLOv8 + BilliardCNN + OpenCV HSV)
 model:
-  detection_mode: "color"              # "color" for HSV color-based detection (recommended for this setup)
-  weights_path: ""                     # Not needed for color mode
+  detection_mode: "hybrid"             # "hybrid" (YOLOv8 + CNN + HSV), "yolo", or "color"
+  weights_path: "cv/yolov8n.pt"        # YOLOv8 neural network weights
   conf_threshold: 0.4                  # Confidence threshold
   iou_threshold: 0.5                   # IoU threshold for NMS
-  device: "cpu"                        # Device (only used in YOLO mode)
+  device: "cpu"                        # Device ("cpu" or "cuda")
   min_ball_diameter: 15                # Minimum ball size in pixels
   max_ball_diameter: 80                # Maximum ball size in pixels
 
 # Table Geometry Configuration
-# NOTE: Magyar Bábus Biliárd — pins are AUTO-DETECTED from the video.
-# The system finds vertical brown/red objects in a line near the table center.
+# NOTE: Magyar Bábus Biliárd — 5 bábuból álló vízszintes sor a biliárdasztalon.
+# Értékük sorrendben (balról jobbra): 2 - 3 - 5 - 3 - 2
+# Színük: fehér/világosbarna (2, 3), középső bábu piros (5).
+# A bábuk pozícióját és borítását a rendszer automatikusan érzékeli.
 table:
-  # Playable area boundaries — AUTO-DETECTED from green surface
+  # Playable area boundaries — AUTO-DETECTED from green/teal surface
   # These are fallback values if auto-detection fails
   bounds:
     x_min: 100
@@ -31,10 +33,10 @@ table:
     y_min: 50
     y_max: 670
   
-  # Game type: "5pin" (Magyar Bábus Biliárd)
+  # Game type: "5pin" (Magyar Bábus Biliárd — 2-3-5-3-2)
   game_type: "5pin"
   
-  # Pins are auto-detected — no manual positions needed!
+  # Pins are auto-detected in a single horizontal row (pin_1..pin_5: 2-3-5-3-2)
   pins: []
   
   # Pockets — empty (no pockets in this game type)
@@ -46,8 +48,8 @@ table:
 # Runtime Configuration
 runtime:
   publish_url: "ws://localhost:8080"   # WebSocket URL for real-time data export
-  publish_fps: 10                      # Publishing rate in messages per second
+  publish_fps: 30                      # Publishing rate in messages per second
   debug: false                         # Enable debug visualization and verbose logging
   output_dir: "data/processed"         # Directory for output JSON files
   log_level: "INFO"                    # Logging level: DEBUG, INFO, WARNING, ERROR
-  log_file: "logs/pipeline.log"        # Path to log file
+  log_file: ""                         # Optional log file path (empty = disabled)

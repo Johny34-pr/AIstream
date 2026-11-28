@@ -2,8 +2,6 @@
 
 Tests tracking with 5+ simultaneously visible balls using synthetic detections.
 Verifies stable track IDs across frames and no ID swaps occur.
-
-Validates: Requirements 5.2, 17.4
 """
 
 import pytest

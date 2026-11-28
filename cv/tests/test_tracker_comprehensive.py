@@ -1,4 +1,4 @@
-"""Comprehensive unit tests for Ball Tracker module (Task 6.5).
+"""Comprehensive unit tests for Ball Tracker module.
 
 This module provides comprehensive test coverage for all tracker functionality:
 - Initialization and configuration

@@ -1,25 +1,128 @@
 <!doctype html>
-<html lang="en">
+<html lang="hu">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>AIstream Overlay</title>
+    <title>AIstream – Magyarbiliárd (120-as játék) OBS Overlay &amp; Frontend</title>
     <link rel="stylesheet" href="overlay.css" />
   </head>
   <body>
-    <div id="overlay">
-      <div id="status">Waiting for data...</div>
-      <div id="scoreboard">
-        <div class="player">
-          <div class="label">P1</div>
-          <div class="score" id="score-p1">0</div>
+    <div id="overlay" class="overlay-container">
+      <!-- Header: Status, Match Info & Mode -->
+      <div class="overlay-header">
+        <div class="brand">
+          <span class="brand-dot" id="ws-dot"></span>
+          <span class="brand-title">MAGYARBILIÁRD 120</span>
         </div>
-        <div class="player">
-          <div class="label">P2</div>
-          <div class="score" id="score-p2">0</div>
+        <div id="status" class="status-text">Waiting for data...</div>
+      </div>
+
+      <!-- Scoreboard: Player 1 (White Ball) vs Player 2 (Yellow Ball) -->
+      <div id="scoreboard">
+        <div class="player active-striker" id="player-card-1">
+          <div class="player-top">
+            <div class="player-identity">
+              <span class="ball-badge ball-white" title="Fehér lökőgolyó"></span>
+              <span class="label">P1 · FEHÉR</span>
+              <span class="striker-pill" id="striker-p1">LÖKŐ</span>
+            </div>
+            <div class="score-wrap">
+              <span class="score" id="score-p1">0</span>
+              <span class="target-label">/ 120</span>
+            </div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progress-p1" style="width: 0%"></div>
+          </div>
+          <div class="substats">
+            <span>Bábu: <strong id="pin-pts-p1">0</strong>p (<span id="pin-cnt-p1">0</span>)</span>
+            <span>Karambol: <strong id="carom-pts-p1">0</strong>p (<span id="carom-cnt-p1">0</span>×4p)</span>
+          </div>
+        </div>
+
+        <div class="player" id="player-card-2">
+          <div class="player-top">
+            <div class="player-identity">
+              <span class="ball-badge ball-yellow" title="Sárga lökőgolyó"></span>
+              <span class="label">P2 · SÁRGA</span>
+              <span class="striker-pill" id="striker-p2">LÖKŐ</span>
+            </div>
+            <div class="score-wrap">
+              <span class="score" id="score-p2">0</span>
+              <span class="target-label">/ 120</span>
+            </div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progress-p2" style="width: 0%"></div>
+          </div>
+          <div class="substats">
+            <span>Bábu: <strong id="pin-pts-p2">0</strong>p (<span id="pin-cnt-p2">0</span>)</span>
+            <span>Karambol: <strong id="carom-pts-p2">0</strong>p (<span id="carom-cnt-p2">0</span>×4p)</span>
+          </div>
         </div>
       </div>
+
+      <!-- 5-Pin Row Status (2 - 3 - 5 - 3 - 2) -->
+      <div class="pins-panel">
+        <div class="pins-header">
+          <span class="pins-title">BÁBU SOR (2–3–5–3–2)</span>
+          <span class="pins-summary" id="standing-summary">5/5 áll · 15/15p</span>
+        </div>
+        <div class="pins-row" id="pins-row">
+          <div class="pin-item pin-white standing" id="pin-el-pin_1" data-pin="pin_1">
+            <div class="pin-icon"></div>
+            <div class="pin-val">2</div>
+          </div>
+          <div class="pin-item pin-white standing" id="pin-el-pin_2" data-pin="pin_2">
+            <div class="pin-icon"></div>
+            <div class="pin-val">3</div>
+          </div>
+          <div class="pin-item pin-red standing" id="pin-el-pin_3" data-pin="pin_3">
+            <div class="pin-icon"></div>
+            <div class="pin-val">5</div>
+          </div>
+          <div class="pin-item pin-white standing" id="pin-el-pin_4" data-pin="pin_4">
+            <div class="pin-icon"></div>
+            <div class="pin-val">3</div>
+          </div>
+          <div class="pin-item pin-white standing" id="pin-el-pin_5" data-pin="pin_5">
+            <div class="pin-icon"></div>
+            <div class="pin-val">2</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer metadata -->
+      <div class="overlay-footer">
+        <span id="shots-info">Lökések: 0</span>
+        <span id="frame-info">Frame: –</span>
+      </div>
     </div>
+
+    <!-- Animated Broadcast Event Toast (Karambol +4p / Bábu borítás) -->
+    <div id="event-toast" class="event-toast hidden">
+      <div class="toast-badge" id="toast-badge">+4 PONT</div>
+      <div class="toast-body">
+        <div class="toast-title" id="toast-title">KARAMBOL!</div>
+        <div class="toast-desc" id="toast-desc">P1 (Fehér) · Piros golyó találat</div>
+      </div>
+    </div>
+
+    <!-- Frontend Preview / Control Panel (hidden in OBS mode ?obs=1) -->
+    <div id="frontend-panel" class="frontend-panel hidden">
+      <div class="panel-header">
+        <span>AIstream Frontend Vezérlőpult</span>
+        <button id="btn-reset" class="btn-action" type="button">Nullázás (Reset)</button>
+      </div>
+      <div class="panel-Hint">
+        OBS Browser Source URL: <code id="obs-url-hint">http://localhost:8080/?obs=1</code>
+      </div>
+      <div class="event-feed-title">Legutóbbi események (Élő napló):</div>
+      <ul id="event-log-list" class="event-log-list">
+        <li class="empty-log">Még nem érkezett pontszerző esemény...</li>
+      </ul>
+    </div>
+
     <script src="overlay.js"></script>
   </body>
 </html>

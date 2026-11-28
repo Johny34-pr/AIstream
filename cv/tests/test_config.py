@@ -46,7 +46,7 @@ class TestConfigDataclasses:
         assert config.debug is False
         assert config.output_dir == "data/processed"
         assert config.log_level == "INFO"
-        assert config.log_file == "logs/pipeline.log"
+        assert config.log_file == ""
     
     def test_table_config_defaults(self):
         """Verify TableConfig has correct default values."""

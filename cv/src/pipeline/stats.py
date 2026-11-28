@@ -6,7 +6,9 @@ from pathlib import Path
 from typing import Dict, List, Optional, Union
 from dataclasses import dataclass, field
 
-from .events import PocketEvent, CollisionEvent, PinKnockdownEvent
+from .db import StatsDatabase
+from .events import PocketEvent, CollisionEvent, PinKnockdownEvent, RED_BALL_HIT_POINTS
+from .pin_detect import PIN_COLOR_BY_NAME, PIN_VALUE_BY_NAME
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +21,11 @@ class MatchStats:
         match_id: Unique match identifier
         start_time: Match start timestamp (seconds since epoch)
         balls_on_table: Current number of balls on the table
-        pockets_count: Dictionary mapping player_id to pocket count
+        pockets_count: Dictionary mapping player_id to pocket/score count
+        pin_points: Dictionary mapping player_id to total pin points scored (2-3-5-3-2)
+        pins_knocked: Dictionary mapping player_id to number of pins knocked down
+        carom_points: Dictionary mapping player_id to points scored from red ball hits (4 pts each)
+        red_ball_hits: Dictionary mapping player_id to number of red ball hits (karambol)
         shots_taken: Total number of shots taken
         avg_shot_duration: Average shot duration in seconds
         total_collisions: Total number of collisions detected
@@ -30,6 +36,11 @@ class MatchStats:
     start_time: float = 0.0
     balls_on_table: int = 16
     pockets_count: Dict[int, int] = field(default_factory=lambda: {1: 0, 2: 0})
+    pin_points: Dict[int, int] = field(default_factory=lambda: {1: 0, 2: 0})
+    pins_knocked: Dict[int, int] = field(default_factory=lambda: {1: 0, 2: 0})
+    carom_points: Dict[int, int] = field(default_factory=lambda: {1: 0, 2: 0})
+    red_ball_hits: Dict[int, int] = field(default_factory=lambda: {1: 0, 2: 0})
+    fouls: Dict[int, int] = field(default_factory=lambda: {1: 0, 2: 0})
     shots_taken: int = 0
     avg_shot_duration: float = 0.0
     total_collisions: int = 0
@@ -70,17 +81,22 @@ class StatsEngine:
         
         # Shot tracking state
         self.shot_in_progress = False
+        self.carom_scored_in_current_shot = False
         self.shot_start_time = 0.0
         self.shot_durations: List[float] = []
         self.frames_at_rest = 0
         self.rest_threshold = 30  # Frames required at rest to end shot
         self.velocity_threshold = 2.0  # Minimum velocity to consider ball in motion (pixels/frame)
         
+        # Optional table bounds so shot detection only considers tracks inside the table
+        self.table_bounds: Optional[Dict[str, float]] = None
+
         # Game type
         self.game_type = ""
         
-        # Output directory for JSON persistence
+        # Output directory for JSON and SQLite persistence
         self.output_dir = output_dir if output_dir else "data/processed"
+        self._db: Optional[StatsDatabase] = None
         
         # Event log associated with current match
         self.event_log: List[Dict] = []
@@ -107,6 +123,10 @@ class StatsEngine:
         Returns:
             Dictionary containing current match statistics
         """
+        # Process track data for shot detection first (identifies the striker before scoring events)
+        if tracks is not None:
+            self._update_shot_detection(tracks)
+
         # Process each event
         for event in events:
             if isinstance(event, PocketEvent):
@@ -115,10 +135,6 @@ class StatsEngine:
                 self._process_collision_event(event)
             elif isinstance(event, PinKnockdownEvent):
                 self._process_pin_knockdown_event(event)
-        
-        # Process track data for shot detection if provided
-        if tracks is not None:
-            self._update_shot_detection(tracks)
         
         # Return current statistics as dictionary
         return self._get_stats_dict()
@@ -151,14 +167,26 @@ class StatsEngine:
         if not tracks:
             return
         
-        # Get active tracks
-        active_tracks = [t for t in tracks if t.is_active]
+        # Get active tracks inside the table area (when table_bounds is configured)
+        active_tracks = [
+            t for t in tracks
+            if t.is_active and self._is_inside_table(getattr(t, "position", None))
+        ]
         if not active_tracks:
             return
         
         # Compute velocity magnitudes for all active tracks
-        # The cue ball is typically track_id 0 or the first track
-        cue_ball = self._find_cue_ball(active_tracks)
+        # In 5-pin Magyarbiliárd, check if the white (Player 1) or yellow (Player 2) ball
+        # is first struck by the cue stick.
+        colored_cue_tracks = [
+            t for t in active_tracks
+            if getattr(t, "color_name", "") in ("white", "yellow")
+            and self._compute_velocity_magnitude(t.velocity) > self.velocity_threshold
+        ]
+        if len(colored_cue_tracks) == 1:
+            cue_ball = colored_cue_tracks[0]
+        else:
+            cue_ball = self._find_cue_ball(active_tracks)
         
         # Check if all balls are at rest
         all_at_rest = self._are_all_balls_at_rest(active_tracks)
@@ -170,11 +198,19 @@ class StatsEngine:
                 if cue_velocity > self.velocity_threshold:
                     # Shot started
                     self.shot_in_progress = True
+                    self.carom_scored_in_current_shot = False
                     self.shot_start_time = time.time()
                     self.frames_at_rest = 0
                     self.stats.shots_taken += 1
+                    cue_color = getattr(cue_ball, "color_name", "")
+                    if cue_color == "white":
+                        self.stats.current_player = 1
+                    elif cue_color == "yellow":
+                        self.stats.current_player = 2
                     logger.info(f"Shot {self.stats.shots_taken} started: "
-                               f"cue ball velocity={cue_velocity:.2f}")
+                               f"player={self.stats.current_player}, "
+                               f"cue_ball={cue_color or cue_ball.track_id}, "
+                               f"velocity={cue_velocity:.2f}")
         else:
             # Shot in progress - looking for shot end (all balls at rest)
             if all_at_rest:
@@ -185,6 +221,7 @@ class StatsEngine:
                     shot_duration = time.time() - self.shot_start_time
                     self.shot_durations.append(shot_duration)
                     self.shot_in_progress = False
+                    self.carom_scored_in_current_shot = False
                     self.frames_at_rest = 0
                     
                     # Compute average shot duration
@@ -195,6 +232,14 @@ class StatsEngine:
                     logger.info(f"Shot ended: duration={shot_duration:.2f}s, "
                                f"avg_duration={self.stats.avg_shot_duration:.2f}s")
             else:
+                # If balls were at rest between shots and a new cue ball (white/yellow) was just struck
+                if self.frames_at_rest > 0 and len(colored_cue_tracks) == 1:
+                    new_color = getattr(colored_cue_tracks[0], "color_name", "")
+                    if new_color == "white":
+                        self.stats.current_player = 1
+                    elif new_color == "yellow":
+                        self.stats.current_player = 2
+                    self.carom_scored_in_current_shot = False
                 # Balls still moving - reset rest counter
                 self.frames_at_rest = 0
     
@@ -236,6 +281,16 @@ class StatsEngine:
                 return False
         return True
     
+    def _is_inside_table(self, position: Optional[tuple]) -> bool:
+        """Check whether a track position is inside the configured table bounds."""
+        if self.table_bounds is None or position is None:
+            return True
+        x, y = position[0], position[1]
+        return (
+            self.table_bounds["x_min"] <= x <= self.table_bounds["x_max"]
+            and self.table_bounds["y_min"] <= y <= self.table_bounds["y_max"]
+        )
+
     @staticmethod
     def _compute_velocity_magnitude(velocity: tuple) -> float:
         """Compute the magnitude of a velocity vector.
@@ -288,36 +343,100 @@ class StatsEngine:
     def _process_collision_event(self, event: CollisionEvent) -> None:
         """Process a collision event and update statistics.
         
+        In Hungarian 120-point billiards (Magyarbiliárd - 120-as játék, 29. Pontozás),
+        a red ball hit / carom (karambol) awards 4 points to the current player.
+        
         Args:
             event: CollisionEvent object
         """
         # Increment total collision count
         self.stats.total_collisions += 1
-        
-        # Log event associated with current match
-        self.event_log.append({
+
+        is_red_hit = bool(
+            getattr(event, "is_red_ball_hit", False) or getattr(event, "points", 0) > 0
+        )
+        pts = int(getattr(event, "points", 0) or (RED_BALL_HIT_POINTS if is_red_hit else 0))
+
+        log_entry = {
             "match_id": self.stats.match_id,
             "event_type": "collision",
             "track_id_1": event.track_id_1,
             "track_id_2": event.track_id_2,
             "position": list(event.position),
             "timestamp": event.timestamp,
-            "frame_id": event.frame_id
-        })
-        
-        logger.debug(f"Collision event processed: tracks {event.track_id_1} and {event.track_id_2}, "
-                    f"total_collisions={self.stats.total_collisions}")
+            "frame_id": event.frame_id,
+        }
+
+        is_foul = bool(getattr(event, "is_foul", False))
+        foul_reason = str(getattr(event, "foul_reason", ""))
+
+        if is_foul:
+            ev_player = getattr(event, "player", None)
+            player = ev_player if ev_player in (1, 2) else self.stats.current_player
+            self.stats.current_player = player
+            self.stats.fouls[player] = self.stats.fouls.get(player, 0) + 1
+            log_entry["is_foul"] = True
+            log_entry["foul_reason"] = foul_reason
+            log_entry["player"] = player
+            logger.info(f"Foul (Szabálytalanság) recorded for player {player}: {foul_reason}")
+
+        if is_red_hit and pts > 0 and not is_foul:
+            if self.shot_in_progress and self.carom_scored_in_current_shot:
+                # At most 1 carom (4 points) can be scored within a single shot
+                is_red_hit = False
+                pts = 0
+            else:
+                ev_player = getattr(event, "player", None)
+                player = ev_player if ev_player in (1, 2) else self.stats.current_player
+                self.stats.current_player = player
+                if self.shot_in_progress:
+                    self.carom_scored_in_current_shot = True
+                self.stats.pockets_count[player] = self.stats.pockets_count.get(player, 0) + pts
+                self.stats.carom_points[player] = self.stats.carom_points.get(player, 0) + pts
+                self.stats.red_ball_hits[player] = self.stats.red_ball_hits.get(player, 0) + 1
+                log_entry["is_red_ball_hit"] = True
+                log_entry["points"] = pts
+                log_entry["player"] = player
+                if getattr(event, "cue_ball_color", ""):
+                    log_entry["cue_ball_color"] = event.cue_ball_color
+                logger.info(
+                    f"Red ball hit (Karambol) processed: +{pts} pts for player {player}, "
+                    f"total_score={self.stats.pockets_count[player]}"
+                )
+        if not (is_red_hit and pts > 0):
+            logger.debug(
+                f"Collision event processed: tracks {event.track_id_1} and {event.track_id_2}, "
+                f"total_collisions={self.stats.total_collisions}"
+            )
+
+        self.event_log.append(log_entry)
     
     def _process_pin_knockdown_event(self, event: PinKnockdownEvent) -> None:
         """Process a pin knockdown event and update statistics.
         
-        In 5-pin billiards, knocking down a pin scores points for the current player.
+        In Hungarian 5-pin billiards (Magyar bábus biliárd), pins are arranged
+        in a single row with values 2-3-5-3-2 (outer 4 white, middle 1 red).
+        Knocking down a pin awards its point value to the current player.
         
         Args:
             event: PinKnockdownEvent object
         """
-        # Increment current player's pocket/score count (reusing pockets_count for scoring)
-        self.stats.pockets_count[self.stats.current_player] += 1
+        pin_value = int(
+            getattr(event, "pin_value", 0)
+            or PIN_VALUE_BY_NAME.get(event.pin_name, 2)
+        )
+        pin_color = (
+            getattr(event, "pin_color", "")
+            or PIN_COLOR_BY_NAME.get(event.pin_name, "white")
+        )
+        ev_player = getattr(event, "player", None)
+        player = ev_player if ev_player in (1, 2) else self.stats.current_player
+        self.stats.current_player = player
+
+        # Award pin point value (2, 3, or 5) to current player
+        self.stats.pockets_count[player] = self.stats.pockets_count.get(player, 0) + pin_value
+        self.stats.pin_points[player] = self.stats.pin_points.get(player, 0) + pin_value
+        self.stats.pins_knocked[player] = self.stats.pins_knocked.get(player, 0) + 1
         
         # Log event associated with current match
         self.event_log.append({
@@ -325,14 +444,20 @@ class StatsEngine:
             "event_type": "pin_knockdown",
             "track_id": event.track_id,
             "pin_name": event.pin_name,
+            "pin_value": pin_value,
+            "pin_color": pin_color,
             "position": list(event.position),
             "timestamp": event.timestamp,
             "frame_id": event.frame_id,
-            "player": self.stats.current_player
+            "player": player
         })
         
-        logger.info(f"Pin knockdown processed: pin={event.pin_name}, "
-                   f"ball_track={event.track_id}, player={self.stats.current_player}")
+        logger.info(
+            f"Pin knockdown processed: pin={event.pin_name} "
+            f"(+{pin_value} pts, color={pin_color}), "
+            f"ball_track={event.track_id}, player={player}, "
+            f"total_score={self.stats.pockets_count[player]}"
+        )
     
     def _get_stats_dict(self) -> Dict:
         """Get current statistics as a dictionary.
@@ -344,6 +469,11 @@ class StatsEngine:
             "match_id": self.stats.match_id,
             "balls_on_table": self.stats.balls_on_table,
             "pockets": self.stats.pockets_count.copy(),
+            "pin_points": self.stats.pin_points.copy(),
+            "pins_knocked": self.stats.pins_knocked.copy(),
+            "carom_points": self.stats.carom_points.copy(),
+            "red_ball_hits": self.stats.red_ball_hits.copy(),
+            "fouls": self.stats.fouls.copy(),
             "shots_taken": self.stats.shots_taken,
             "avg_shot_duration": self.stats.avg_shot_duration,
             "total_collisions": self.stats.total_collisions,
@@ -383,6 +513,11 @@ class StatsEngine:
         
         # Convert pockets_count keys to strings for JSON compatibility
         pockets_json = {str(k): v for k, v in self.stats.pockets_count.items()}
+        pin_points_json = {str(k): v for k, v in self.stats.pin_points.items()}
+        pins_knocked_json = {str(k): v for k, v in self.stats.pins_knocked.items()}
+        carom_points_json = {str(k): v for k, v in self.stats.carom_points.items()}
+        red_ball_hits_json = {str(k): v for k, v in self.stats.red_ball_hits.items()}
+        fouls_json = {str(k): v for k, v in self.stats.fouls.items()}
         
         summary = {
             "match_id": self.stats.match_id,
@@ -392,6 +527,11 @@ class StatsEngine:
             "final_statistics": {
                 "balls_on_table": self.stats.balls_on_table,
                 "pockets": pockets_json,
+                "pin_points": pin_points_json,
+                "pins_knocked": pins_knocked_json,
+                "carom_points": carom_points_json,
+                "red_ball_hits": red_ball_hits_json,
+                "fouls": fouls_json,
                 "shots_taken": self.stats.shots_taken,
                 "avg_shot_duration": round(self.stats.avg_shot_duration, 2),
                 "total_collisions": self.stats.total_collisions,
@@ -403,7 +543,7 @@ class StatsEngine:
         logger.info(f"Match summary generated: duration={total_duration:.1f}s, "
                    f"shots={self.stats.shots_taken}, collisions={self.stats.total_collisions}")
         
-        # Persist summary to JSON file (Requirement 10.4)
+        # Persist summary to JSON file
         self._persist_summary(summary)
         
         return summary
@@ -436,11 +576,35 @@ class StatsEngine:
                 json.dump(summary, f, indent=2, ensure_ascii=False)
             
             logger.info(f"Match summary persisted to: {filepath}")
+
+            # Also persist match statistics and events to SQLite database
+            self.persist_to_sqlite()
             
         except (OSError, IOError) as e:
             logger.error(f"Failed to persist match summary: {e}")
         except (TypeError, ValueError) as e:
             logger.error(f"Failed to serialize match summary to JSON: {e}")
+
+    @property
+    def db(self) -> StatsDatabase:
+        """Lazy-initialized SQLite database instance for match statistics."""
+        if self._db is None:
+            self._db = StatsDatabase(output_dir=self.output_dir)
+        return self._db
+
+    def persist_to_sqlite(self) -> None:
+        """Persist current match statistics and event log to the SQLite database."""
+        try:
+            self.db.upsert_match_stats(
+                match_id=self.stats.match_id or "unknown",
+                game_type=self.game_type or "5pin",
+                start_time=self.stats.start_time,
+                stats=self._get_stats_dict(),
+            )
+            for ev in self.event_log:
+                self.db.insert_event(ev)
+        except Exception as e:
+            logger.debug(f"Could not persist stats to SQLite: {e}")
     
     @property
     def state(self) -> Dict:

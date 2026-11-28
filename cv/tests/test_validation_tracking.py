@@ -8,8 +8,6 @@ MOTA (Multiple Object Tracking Accuracy) is computed as:
 
 Since we feed perfect detections derived from ground truth, the tracker
 should achieve very high MOTA (>= 80%).
-
-Validates: Requirements 5.2, 17.4
 """
 
 import math

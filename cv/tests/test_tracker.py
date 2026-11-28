@@ -290,7 +290,7 @@ if __name__ == "__main__":
 
 
 class TestTrackUpdateAndManagement:
-    """Test track update and management functionality (Task 6.3)."""
+    """Test track update and management functionality."""
     
     def test_matched_track_updates_with_kalman_filter(self):
         """Verify matched tracks are updated with Kalman filter."""

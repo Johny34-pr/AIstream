@@ -6,8 +6,6 @@ to compute precision, recall, and accuracy metrics using IoU matching.
 
 This test validates the testing infrastructure and methodology. Actual model
 accuracy requires a fine-tuned model trained on billiard ball data.
-
-Validates: Requirements 4.1, 4.2, 4.3, 4.4, 17.3, 17.5
 """
 
 import json
@@ -268,8 +266,6 @@ class TestDetectionAccuracyValidation:
     def test_detection_accuracy_on_labeled_dataset(self, detector, labeled_frames):
         """Run detector on labeled frames and compute accuracy metrics.
 
-        Validates: Requirements 4.1, 4.2, 4.3, 4.4, 17.3, 17.5
-
         This test:
         1. Generates synthetic frames from labeled_frames.json
         2. Runs the Detector on each frame
@@ -339,7 +335,7 @@ class TestDetectionAccuracyValidation:
         # Soft threshold: validates test infrastructure works correctly.
         # With a generic yolov8n.pt model (not fine-tuned for billiard balls),
         # detection accuracy on synthetic colored circles will be low.
-        # The 95% target (Requirement 4.1) requires a fine-tuned model.
+        # The 95% target requires a fine-tuned model.
         # Here we assert >= 0% to validate the pipeline runs without errors.
         assert accuracy >= 0.0, (
             f"Detection accuracy validation failed: {accuracy:.2%}. "
@@ -352,13 +348,11 @@ class TestDetectionAccuracyValidation:
                 f"\nNOTE: Accuracy {accuracy:.2%} is below the 95% target. "
                 f"This is expected with a generic yolov8n.pt model. "
                 f"A fine-tuned model trained on billiard ball data is required "
-                f"to meet the 95% accuracy target (Requirement 4.1)."
+                f"to meet the 95% accuracy target."
             )
 
     def test_detector_processes_all_labeled_frames(self, detector, labeled_frames, labeled_data):
         """Verify the detector can process all 10 labeled frames without errors.
-
-        Validates: Requirements 17.3, 17.5
         """
         assert len(labeled_frames) == len(labeled_data["frames"]), (
             f"Expected {len(labeled_data['frames'])} frames, got {len(labeled_frames)}"
@@ -378,8 +372,6 @@ class TestDetectionAccuracyValidation:
 
     def test_detection_covers_various_scenarios(self, detector, labeled_frames, labeled_data):
         """Verify detection runs on frames with various scenarios.
-
-        Validates: Requirements 4.2, 4.3, 4.4, 17.3
 
         Tests that the detector handles:
         - Clear view with well-separated balls
@@ -412,8 +404,6 @@ class TestDetectionAccuracyValidation:
 
     def test_precision_recall_computation_is_valid(self, detector, labeled_frames):
         """Verify that precision and recall are computed correctly.
-
-        Validates: Requirements 4.1, 17.5
 
         Ensures the metrics computation logic produces valid values
         (between 0 and 1) and that the relationship TP + FP + FN > 0

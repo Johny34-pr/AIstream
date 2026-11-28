@@ -1,11 +1,9 @@
-"""End-to-end integration test for the complete CV pipeline (Task 17.1).
+"""End-to-end integration test for the complete CV pipeline.
 
 Tests the full pipeline on the sample video file and verifies:
 - Output JSON file is created in data/processed/
 - Output structure contains events array and stats object
 - At least some events are detected during processing
-
-Requirements: 17.1, 17.2
 
 Note: This test requires the actual YOLO model and sample video file.
 It is marked with @pytest.mark.integration and uses a limited frame count
@@ -55,7 +53,7 @@ skip_no_deps = pytest.mark.skipif(
 class TestEndToEndPipeline:
     """End-to-end integration tests for the complete CV pipeline.
 
-    Validates Requirements 17.1 and 17.2:
+    Verifies:
     - Pipeline processes sample video without errors
     - Output JSON files are generated in data/processed directory
     """
@@ -98,7 +96,7 @@ class TestEndToEndPipeline:
                 debug=False,
                 output_dir=str(output_dir),
                 log_level="WARNING",
-                log_file=str(output_dir / "test_pipeline.log"),
+                log_file="",
             ),
         )
         return config
@@ -106,12 +104,10 @@ class TestEndToEndPipeline:
     def test_pipeline_processes_video_and_creates_output(self, pipeline_config, output_dir):
         """Test complete pipeline on sample video file.
 
-        Validates:
+        Verifies:
         - Pipeline runs without crashing
         - Output JSON file is created in the output directory
         - Output JSON has the expected structure (events array, stats object)
-
-        **Validates: Requirements 17.1, 17.2**
         """
         from cv.src.pipeline.pipeline import Pipeline
 
@@ -166,8 +162,6 @@ class TestEndToEndPipeline:
 
         Validates that the exported JSON includes match identification
         and export timestamp for traceability.
-
-        **Validates: Requirements 17.1, 17.2**
         """
         from cv.src.pipeline.pipeline import Pipeline
 
@@ -212,8 +206,6 @@ class TestEndToEndPipeline:
         (collisions or pockets). This is a soft assertion - the test passes
         if the pipeline runs successfully even if no events are detected,
         but logs a warning in that case.
-
-        **Validates: Requirements 17.1, 17.2**
         """
         from cv.src.pipeline.pipeline import Pipeline
 
@@ -273,10 +265,8 @@ class TestEndToEndPipeline:
     def test_pipeline_stats_structure(self, pipeline_config, output_dir):
         """Test that pipeline stats output has the expected structure.
 
-        Verifies the stats object contains the fields defined in the
-        design document (balls_on_table, shots_taken, etc.).
-
-        **Validates: Requirements 17.1, 17.2**
+        Verifies the stats object contains the expected core fields
+        (balls_on_table, shots_taken, etc.).
         """
         from cv.src.pipeline.pipeline import Pipeline
 

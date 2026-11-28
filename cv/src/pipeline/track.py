@@ -1,6 +1,6 @@
 import logging
 from dataclasses import dataclass, field
-from typing import List, Tuple, Optional
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 from filterpy.kalman import KalmanFilter
@@ -34,6 +34,8 @@ class Track:
     frames_since_update: int = 0
     is_active: bool = True
     kalman_filter: Optional[KalmanFilter] = None
+    class_id: int = 0
+    color_name: str = ""
 
 
 class Tracker:
@@ -43,7 +45,11 @@ class Tracker:
     and predicts ball positions using a constant velocity motion model.
     """
     
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        table_bounds: Optional[Dict[str, float]] = None,
+        restrict_to_table: bool = False,
+    ) -> None:
         """Initialize the tracker with empty state.
         
         Sets up Kalman filter parameters, initializes track list and ID counter.
@@ -53,6 +59,10 @@ class Tracker:
         # Measurement vector: [x, y] (only position is measured)
         self.process_noise = 0.01  # Motion model uncertainty
         self.measurement_noise = 0.1  # Detection uncertainty
+        
+        # Optional table bounds restriction so only detections/tracks on the table are processed
+        self.table_bounds: Optional[Dict[str, float]] = table_bounds
+        self.restrict_to_table: bool = restrict_to_table
         
         # Track management
         self.tracks: List[Track] = []
@@ -188,6 +198,16 @@ class Tracker:
         x_center = x + w / 2
         y_center = y + h / 2
         return (x_center, y_center)
+
+    def _is_inside_table(self, position: Tuple[float, float]) -> bool:
+        """Check whether a position lies inside the configured table bounds."""
+        if self.table_bounds is None:
+            return True
+        x, y = position
+        return (
+            self.table_bounds["x_min"] <= x <= self.table_bounds["x_max"]
+            and self.table_bounds["y_min"] <= y <= self.table_bounds["y_max"]
+        )
     
     def _compute_velocity_from_trajectory(self, trajectory: List[Tuple[float, float]]) -> Tuple[float, float]:
         """Compute velocity using moving average over last N frames.
@@ -235,6 +255,13 @@ class Tracker:
         Returns:
             List of Track objects representing current tracked balls
         """
+        # Filter incoming detections strictly to the detected table bounds when configured
+        if self.table_bounds is not None and detections:
+            detections = [
+                d for d in detections
+                if self._is_inside_table(self._detection_to_position(d))
+            ]
+
         # Phase 1: Prediction - predict next position for all existing tracks
         predicted_bboxes = []
         for track in self.tracks:
@@ -265,7 +292,13 @@ class Tracker:
         
         if num_tracks == 0:
             # No existing tracks - create new tracks for all detections
+            seen_colors = set()
             for detection in detections:
+                d_color = getattr(detection, "color_name", "")
+                if self.restrict_to_table and d_color in ("white", "yellow", "red"):
+                    if d_color in seen_colors:
+                        continue
+                    seen_colors.add(d_color)
                 self._create_new_track(detection)
             return self.tracks
         
@@ -277,6 +310,9 @@ class Tracker:
                 # Add predicted position to trajectory
                 if track.kalman_filter is not None:
                     predicted_position = (track.kalman_filter.x[0], track.kalman_filter.x[1])
+                    if self.restrict_to_table and not self._is_inside_table(predicted_position):
+                        track.is_active = False
+                        continue
                     track.position = predicted_position
                     track.trajectory.append(predicted_position)
                     if len(track.trajectory) > self.max_trajectory_length:
@@ -298,7 +334,12 @@ class Tracker:
         cost_matrix = np.zeros((num_tracks, num_detections))
         
         for i, predicted_bbox in enumerate(predicted_bboxes):
+            t_color = getattr(self.tracks[i], "color_name", "")
             for j, detection in enumerate(detections):
+                d_color = getattr(detection, "color_name", "")
+                if self.restrict_to_table and t_color and d_color and t_color != d_color:
+                    cost_matrix[i, j] = 1.0
+                    continue
                 iou = self._compute_iou(predicted_bbox, detection.bbox)
                 cost_matrix[i, j] = 1.0 - iou  # Convert IoU to cost
         
@@ -332,6 +373,31 @@ class Tracker:
         # Identify unmatched tracks and detections
         unmatched_tracks = [i for i in range(num_tracks) if i not in matched_tracks]
         unmatched_detections = [i for i in range(num_detections) if i not in matched_detections]
+
+        # In 5-pin table mode (1 white, 1 yellow, 1 red ball), fast shots move >30px/frame (IoU=0).
+        # Associate still-unmatched tracks with the closest unmatched detection of the same ball color.
+        if self.restrict_to_table and unmatched_tracks and unmatched_detections:
+            for track_idx in list(unmatched_tracks):
+                track = self.tracks[track_idx]
+                t_color = getattr(track, "color_name", "")
+                if t_color not in ("white", "yellow", "red"):
+                    continue
+                best_det_idx = None
+                best_dist = 280.0
+                for det_idx in unmatched_detections:
+                    det = detections[det_idx]
+                    if getattr(det, "color_name", "") != t_color:
+                        continue
+                    d_pos = self._detection_to_position(det)
+                    dist = ((track.position[0] - d_pos[0]) ** 2 + (track.position[1] - d_pos[1]) ** 2) ** 0.5
+                    if dist <= best_dist:
+                        best_dist = dist
+                        best_det_idx = det_idx
+                if best_det_idx is not None:
+                    matched_tracks.append(track_idx)
+                    matched_detections.append(best_det_idx)
+                    unmatched_tracks.remove(track_idx)
+                    unmatched_detections.remove(best_det_idx)
         
         # Log matching results
         logger.debug(f"Tracking - Matched: {len(matched_tracks)}, "
@@ -354,9 +420,21 @@ class Tracker:
                 # Get detection center position as measurement
                 measurement_position = self._detection_to_position(detection)
                 measurement = np.array([measurement_position[0], measurement_position[1]])
+                prev_pos = track.position
+                jump_dist = (
+                    (measurement_position[0] - prev_pos[0]) ** 2
+                    + (measurement_position[1] - prev_pos[1]) ** 2
+                ) ** 0.5
                 
                 # Update Kalman filter with measurement
                 track.kalman_filter.update(measurement)
+                if self.restrict_to_table and jump_dist > 12.0:
+                    # Snap state to exact ball measurement during fast cue shots / rebounds
+                    dt = max(1, track.frames_since_update + 1)
+                    track.kalman_filter.x[0] = measurement_position[0]
+                    track.kalman_filter.x[1] = measurement_position[1]
+                    track.kalman_filter.x[2] = (measurement_position[0] - prev_pos[0]) / dt
+                    track.kalman_filter.x[3] = (measurement_position[1] - prev_pos[1]) / dt
                 
                 # Extract updated state from Kalman filter
                 track.position = (track.kalman_filter.x[0], track.kalman_filter.x[1])
@@ -368,8 +446,12 @@ class Tracker:
             # Update bounding box with detection
             track.bbox = detection.bbox
             
-            # Update confidence
+            # Update confidence and ball color metadata
             track.confidence = detection.confidence
+            if hasattr(detection, "class_id"):
+                track.class_id = detection.class_id
+            if getattr(detection, "color_name", ""):
+                track.color_name = detection.color_name
             
             # Reset frames_since_update
             track.frames_since_update = 0
@@ -399,6 +481,9 @@ class Tracker:
             # Add predicted position to trajectory (from Kalman filter prediction)
             if track.kalman_filter is not None:
                 predicted_position = (track.kalman_filter.x[0], track.kalman_filter.x[1])
+                if self.restrict_to_table and not self._is_inside_table(predicted_position):
+                    track.is_active = False
+                    continue
                 track.position = predicted_position
                 track.trajectory.append(predicted_position)
                 if len(track.trajectory) > self.max_trajectory_length:
@@ -418,7 +503,12 @@ class Tracker:
         
         # Phase 6: Create new tracks for unmatched detections with unique IDs
         for detection_idx in unmatched_detections:
-            self._create_new_track(detections[detection_idx])
+            det = detections[detection_idx]
+            d_color = getattr(det, "color_name", "")
+            if self.restrict_to_table and d_color in ("white", "yellow", "red"):
+                if any(getattr(t, "color_name", "") == d_color for t in self.tracks):
+                    continue
+            self._create_new_track(det)
         
         return self.tracks
 
@@ -447,7 +537,9 @@ class Tracker:
             confidence=detection.confidence,
             frames_since_update=0,
             is_active=True,
-            kalman_filter=kf
+            kalman_filter=kf,
+            class_id=getattr(detection, "class_id", 0),
+            color_name=getattr(detection, "color_name", ""),
         )
         
         self.tracks.append(track)

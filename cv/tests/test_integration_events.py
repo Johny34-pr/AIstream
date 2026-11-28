@@ -5,8 +5,6 @@ Tests the EventDetector with synthetic track data to verify:
 - Collision events are generated when balls are within threshold distance
 - False positive suppression works (temporary exits don't generate events)
 - Collision duplicate suppression works (same collision not reported multiple times)
-
-Validates: Requirements 7.1, 8.1, 17.4
 """
 
 import pytest

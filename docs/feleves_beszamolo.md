@@ -158,10 +158,10 @@ A `--debug` kapcsolóval futtatva a rendszer valós időben megjeleníti:
 
 | Kategória | Tesztek száma | Státusz |
 |-----------|---------------|---------|
-| Unit tesztek (összes modul) | ~200 | ✅ Mind átmegy |
-| Integrációs tesztek | ~50 | ✅ Mind átmegy |
-| Validációs tesztek | ~20 | ✅ Mind átmegy |
-| **Összesen** | **344** | **✅ Sikeres** |
+| Unit tesztek (összes modul) | ~200 | Mind átmegy |
+| Integrációs tesztek | ~50 | Mind átmegy |
+| Validációs tesztek | ~20 | Mind átmegy |
+| **Összesen** | **344** | **Sikeres** |
 
 ### 4.2 Teljesítmény
 
@@ -262,15 +262,15 @@ A 2. szemeszterben a következő fejlesztések tervezettek:
 
 Az első szemeszterben sikeresen megvalósítottam a tervezett CV pipeline prototípust. A rendszer:
 
-- ✅ Automatikusan felismeri az asztal területét
-- ✅ Detektálja a piros, sárga és fehér golyókat szín alapján
-- ✅ Követi a golyókat frame-ek között stabil ID-kkal (Kalman-szűrő)
-- ⚠️ Bábu-detektáló modul implementálva, de a gyakorlatban még nem működik megbízhatóan
-- ✅ Ütközéseket ismer fel
-- ✅ Statisztikákat számol és JSON-ba exportál
-- ✅ Debug vizualizációt biztosít fejlesztéshez
-- ✅ 336 automatizált teszttel rendelkezik
-- ✅ Teljes dokumentációval rendelkezik
+- Automatikusan felismeri az asztal területét
+- Detektálja a piros, sárga és fehér golyókat szín alapján
+- Követi a golyókat frame-ek között stabil ID-kkal (Kalman-szűrő)
+- Bábu-detektáló modul implementálva, de a gyakorlatban még nem működik megbízhatóan
+- Ütközéseket ismer fel
+- Statisztikákat számol és JSON-ba exportál
+- Debug vizualizációt biztosít fejlesztéshez
+- 336 automatizált teszttel rendelkezik
+- Teljes dokumentációval rendelkezik
 
 **Nyitott feladat a 2. szemeszterre:**
 - A bábu-érzékelés megbízhatóvá tétele (egyedi modell tanítás vagy manuális kalibráció)

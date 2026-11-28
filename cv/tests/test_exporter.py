@@ -1,12 +1,12 @@
 """Unit tests for the Exporter module.
 
 Covers:
-- File export fallback (Req 11.5, 11.6)
-- Rate limiting / publish frequency (Req 11.1)
-- Message formatting / JSON structure (Req 11.2)
-- Event batching between publish intervals (Req 11.4)
-- WebSocket error handling / graceful degradation (Req 11.6)
-- Heartbeat messages when no events occurred (Req 11.3)
+- File export fallback
+- Rate limiting / publish frequency
+- Message formatting / JSON structure
+- Event batching between publish intervals
+- WebSocket error handling / graceful degradation
+- Heartbeat messages when no events occurred
 """
 
 import json
@@ -185,7 +185,7 @@ class TestFileExportFallback:
 
 
 class TestRateLimiting:
-    """Tests for rate limiting / publish frequency (Requirement 11.1)."""
+    """Tests for rate limiting / publish frequency."""
 
     def test_publish_interval_computed_from_fps(self, config):
         """Publish interval is 1/publish_fps seconds."""
@@ -241,7 +241,7 @@ class TestRateLimiting:
 
 
 class TestMessageFormatting:
-    """Tests for message formatting / JSON structure (Requirement 11.2)."""
+    """Tests for message formatting / JSON structure."""
 
     def test_message_contains_required_fields(self, connected_exporter):
         """Published message contains timestamp, frame_id, events, and stats."""
@@ -317,7 +317,7 @@ class TestMessageFormatting:
 
 
 class TestEventBatching:
-    """Tests for event batching between publish intervals (Requirement 11.4)."""
+    """Tests for event batching between publish intervals."""
 
     def test_events_buffered_when_interval_not_elapsed(self, connected_exporter):
         """Events are buffered when publish interval has not elapsed."""
@@ -372,7 +372,7 @@ class TestEventBatching:
 
 
 class TestWebSocketErrorHandling:
-    """Tests for WebSocket error handling / graceful degradation (Requirement 11.6)."""
+    """Tests for WebSocket error handling / graceful degradation."""
 
     def test_connection_failure_sets_not_connected(self, config):
         """Failed WebSocket connection sets connected=False."""
@@ -432,7 +432,7 @@ class TestWebSocketErrorHandling:
 
 
 class TestHeartbeatMessages:
-    """Tests for heartbeat messages when no events occurred (Requirement 11.3)."""
+    """Tests for heartbeat messages when no events occurred."""
 
     def test_heartbeat_sent_when_no_events(self, connected_exporter):
         """Heartbeat message is sent when no events occurred since last publish."""

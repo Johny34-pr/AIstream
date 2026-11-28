@@ -50,6 +50,20 @@ class FrameSource:
             logger.error(error_msg)
             raise RuntimeError(error_msg)
 
+        # Configure live camera hardware for 1080p60 low-latency capture when source is a camera index
+        if isinstance(source, int):
+            try:
+                cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+                cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+                if self.config.width:
+                    cap.set(cv2.CAP_PROP_FRAME_WIDTH, int(self.config.width))
+                if self.config.height:
+                    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, int(self.config.height))
+                if self.config.fps:
+                    cap.set(cv2.CAP_PROP_FPS, float(self.config.fps))
+            except Exception as e:
+                logger.debug(f"Could not set live camera capture properties: {e}")
+
         # Extract and log video metadata
         self._log_video_metadata(cap)
 
@@ -172,6 +186,11 @@ class FrameSource:
         
         original_height, original_width = frame_rgb.shape[:2]
         target_width, target_height = target_size
+
+        # Fast path: when input frame already matches target dimensions (e.g. native 1080p),
+        # skip resize and canvas allocation completely
+        if original_width == target_width and original_height == target_height:
+            return frame_rgb
         
         # Calculate aspect ratios
         original_aspect = original_width / original_height
@@ -193,6 +212,8 @@ class FrameSource:
             
             # Resize frame
             resized = cv2.resize(frame_rgb, (new_width, new_height), interpolation=cv2.INTER_LINEAR)
+            if new_width == target_width and new_height == target_height:
+                return resized
             
             # Create black canvas and place resized frame in center
             canvas = np.zeros((target_height, target_width, 3), dtype=np.uint8)

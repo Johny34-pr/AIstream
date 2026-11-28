@@ -1,4 +1,4 @@
-"""Integration tests for occlusion recovery (Task 17.3).
+"""Integration tests for occlusion recovery.
 
 This module tests the complete occlusion recovery workflow using synthetic
 detections to verify:
@@ -6,8 +6,6 @@ detections to verify:
 - Same track_id is reassigned when ball reappears near predicted position
 - Boundary behavior at exactly 30 frames of occlusion
 - New ID assignment when ball reappears after 31+ frames
-
-Requirements: 5.3, 5.4, 14.1, 14.2, 14.3
 """
 
 import pytest
@@ -22,12 +20,10 @@ class TestOcclusionRecoveryIntegration:
     def test_ball_detected_then_occluded_then_reappears(self):
         """Simulate a ball detected for 10 frames, occluded for 15 frames, then reappearing.
 
-        Validates:
+        Verifies:
         - Track is created and maintained during visible phase
         - Track remains active during occlusion with frames_since_update incrementing
         - Same track_id is reassigned when ball reappears near predicted position
-
-        Requirements: 5.3, 5.4, 14.1, 14.2
         """
         tracker = Tracker()
 
@@ -97,8 +93,6 @@ class TestOcclusionRecoveryIntegration:
         """Simulate a ball detected for 10 frames, occluded for 20 frames, then reappearing.
 
         Tests a longer occlusion period (20 frames) which is still within the 30-frame limit.
-
-        Requirements: 5.3, 5.4, 14.1, 14.2
         """
         tracker = Tracker()
 
@@ -145,8 +139,6 @@ class TestOcclusionRecoveryIntegration:
         - is_active remains True throughout occlusion (within 30 frames)
         - frames_since_update increments correctly each frame
         - Trajectory continues to grow with predicted positions
-
-        Requirements: 5.3, 14.1
         """
         tracker = Tracker()
 
@@ -191,8 +183,6 @@ class TestOcclusionRecoveryIntegration:
 
         At frame_since_update == 30, the track should still be active (threshold is > 30).
         The ball should be able to recover its original ID.
-
-        Requirements: 5.3, 5.4, 14.1, 14.2, 14.3
         """
         tracker = Tracker()
 
@@ -241,8 +231,6 @@ class TestOcclusionRecoveryIntegration:
 
         After 31 frames without detection, frames_since_update > 30, so the track
         should be marked inactive. A reappearing ball should get a new track ID.
-
-        Requirements: 14.3
         """
         tracker = Tracker()
 
@@ -296,8 +284,6 @@ class TestOcclusionRecoveryIntegration:
         A ball moves at constant velocity, gets occluded, and reappears along
         its predicted trajectory. The tracker should use Kalman filter prediction
         to maintain the track and recover the same ID.
-
-        Requirements: 5.3, 5.4, 14.1, 14.2
         """
         tracker = Tracker()
 
@@ -348,8 +334,6 @@ class TestOcclusionRecoveryIntegration:
 
         Verifies that occlusion recovery works correctly when other balls remain
         visible and tracked throughout.
-
-        Requirements: 5.3, 5.4, 14.1, 14.2
         """
         tracker = Tracker()
 

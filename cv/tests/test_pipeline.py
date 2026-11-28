@@ -241,7 +241,7 @@ class TestPipelineInit:
 
 
 class TestPipelineRun:
-    """Tests for Pipeline.run() execution loop (Task 14.2).
+    """Tests for Pipeline.run() execution loop.
 
     Tests verify:
     - Normal frame processing loop
@@ -525,7 +525,7 @@ class TestPipelineRun:
 
 
 class TestPipelineRenderDebug:
-    """Tests for Pipeline._render_debug() visualization (Task 14.4).
+    """Tests for Pipeline._render_debug() visualization.
 
     Tests verify:
     - Debug frame rendering draws bounding boxes, track IDs, trajectories

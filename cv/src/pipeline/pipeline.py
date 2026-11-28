@@ -159,6 +159,7 @@ class Pipeline:
         errors = 0
         events_total = 0
         start_time = time.time()
+        target_fps = float(getattr(self.config.camera, "fps", 60) or 60.0)
 
         logger.info("Pipeline execution started")
 
@@ -167,39 +168,99 @@ class Pipeline:
                 frame_id += 1
 
                 try:
-                    # Auto-detect table bounds (updates periodically)
+                    # Detect table bounds & surface mask once, then keep as constant
+                    table_bounds = self.config.table.bounds
+                    table_mask = None
                     if self.table_detector is not None:
-                        table_bounds = self.table_detector.detect_table(frame)
-                        # Update event detector and pin detector bounds dynamically
-                        self.event_detector.table_bounds = table_bounds
-                        if self.pin_detector is not None:
-                            self.pin_detector.table_bounds = table_bounds
+                        if not self.table_detector.is_locked:
+                            self.table_detector.detect_table(frame)
+                        if self.table_detector.bounds is not None:
+                            table_bounds = self.table_detector.bounds
+                        table_mask = self.table_detector.mask
+
+                    # Restrict ALL components to the detected billiard table area
+                    self.detector.table_bounds = table_bounds
+                    self.detector.table_mask = table_mask
+                    self.tracker.table_bounds = table_bounds
+                    self.tracker.restrict_to_table = (self.config.table.game_type == "5pin")
+                    self.event_detector.table_bounds = table_bounds
+                    self.stats_engine.table_bounds = table_bounds
+                    if self.pin_detector is not None:
+                        self.pin_detector.table_bounds = table_bounds
+                        self.detector.excluded_boxes = [
+                            p.bbox for p in self.pin_detector.pins.values()
+                            if getattr(p.state, "value", "") == "standing"
+                        ]
                     
-                    # Detect balls (color-based)
+                    # Detect balls strictly inside the table area (color-based)
                     detections = self.detector.detect(frame)
                     tracks = self.tracker.update(detections)
+                    if self.pin_detector is not None and self.pin_detector.pins:
+                        # Visual PinDetector is tracking the 5 pins; disable blind proximity fallback
+                        self.event_detector.pins = []
                     events = self.event_detector.update(tracks, frame_id=frame_id, 
-                                                        timestamp=frame_id / 30.0)
+                                                        timestamp=frame_id / target_fps)
                     
-                    # Detect pin state changes (Magyar Bábus Biliárd)
+                    # Detect pin state changes (Magyar Bábus Biliárd: 2-3-5-3-2)
                     pin_events = []
                     if self.pin_detector is not None:
                         pin_events = self.pin_detector.update(frame, frame_id=frame_id)
                         # Convert pin knockdown events to scoring events
                         for pe in pin_events:
                             if pe["event_type"] == "pin_knockdown":
-                                from .events import PinKnockdownEvent
                                 pin_name = pe["pin_name"]
-                                pin_pos = self.pin_detector.pins[pin_name].position
+                                pin_obj = self.pin_detector.pins.get(pin_name)
+                                pin_pos = (
+                                    pin_obj.position
+                                    if pin_obj is not None
+                                    else tuple(pe.get("position", (0.0, 0.0)))
+                                )
+                                pin_val = int(
+                                    pe.get("pin_value", pin_obj.value if pin_obj is not None else 2)
+                                )
+                                pin_col = str(
+                                    pe.get("pin_color", pin_obj.color if pin_obj is not None else "white")
+                                )
+                                closest_track_id = 0
+                                active_tracks = [t for t in tracks if getattr(t, "is_active", False)]
+                                if active_tracks:
+                                    closest = min(
+                                        active_tracks,
+                                        key=lambda t: (t.position[0] - pin_pos[0]) ** 2
+                                        + (t.position[1] - pin_pos[1]) ** 2,
+                                    )
+                                    closest_track_id = closest.track_id
+
                                 events.append(PinKnockdownEvent(
-                                    track_id=0,
+                                    track_id=closest_track_id,
                                     pin_name=pin_name,
                                     position=pin_pos,
-                                    timestamp=frame_id / 30.0,
-                                    frame_id=frame_id
+                                    timestamp=frame_id / target_fps,
+                                    frame_id=frame_id,
+                                    pin_value=pin_val,
+                                    pin_color=pin_col,
+                                    player=self.event_detector.shot_striker_player,
                                 ))
                     
                     stats = self.stats_engine.update(events, tracks=tracks)
+                    stats["score"] = {
+                        "p1": stats.get("pockets", {}).get(1, 0),
+                        "p2": stats.get("pockets", {}).get(2, 0),
+                    }
+                    stats["striker_player"] = self.event_detector.shot_striker_player
+                    stats["cue_ball_color"] = self.event_detector.shot_cue_ball_color
+                    stats["shot_active"] = self.event_detector.shot_active
+                    if self.pin_detector is not None and self.pin_detector.pins:
+                        stats["pins_status"] = {
+                            name: {
+                                "state": p.state.value,
+                                "value": p.value,
+                                "color": p.color,
+                            }
+                            for name, p in self.pin_detector.pins.items()
+                        }
+                        stats["standing_pins"] = self.pin_detector.standing_count
+                        stats["standing_points"] = self.pin_detector.standing_points
                     payload = {"events": events, "stats": stats, "frame_id": frame_id}
                     self.exporter.publish(payload)
 
@@ -335,36 +396,43 @@ class Pipeline:
                 )
             elif isinstance(event, PinKnockdownEvent):
                 # Magenta circle for pin knockdown events
+                val_str = f" (+{event.pin_value}p)" if getattr(event, "pin_value", 0) else ""
                 cv2.circle(debug_frame, pos, 14, (255, 0, 255), 3)
                 cv2.putText(
-                    debug_frame, f"PIN! {event.pin_name}", (pos[0] + 16, pos[1] + 4),
+                    debug_frame, f"PIN! {event.pin_name}{val_str}", (pos[0] + 16, pos[1] + 4),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 0, 255), 1, cv2.LINE_AA
                 )
             elif isinstance(event, CollisionEvent):
-                # Yellow circle for collision events
+                # Yellow circle for collision events (shows KARAMBOL +4p when red ball is hit)
                 cv2.circle(debug_frame, pos, 10, (0, 255, 255), 2)
+                hit_label = (
+                    f"KARAMBOL (+{getattr(event, 'points', 4)}p)"
+                    if getattr(event, "is_red_ball_hit", False)
+                    else "HIT"
+                )
                 cv2.putText(
-                    debug_frame, "HIT", (pos[0] + 12, pos[1] + 4),
+                    debug_frame, hit_label, (pos[0] + 12, pos[1] + 4),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 255, 255), 1, cv2.LINE_AA
                 )
 
-        # 5. Draw pin positions on the table (so user can see where pins are expected)
+        # 5. Draw pin positions on the table (Magyar Bábus Biliárd: 2-3-5-3-2, white/red)
         if self.pin_detector is not None:
+            from .pin_detect import PinState
             for name, pin in self.pin_detector.pins.items():
                 px, py = int(pin.position[0]), int(pin.position[1])
-                # Check if pin is knocked down
-                from .pin_detect import PinState
+                pin_val = getattr(pin, "value", 2)
                 if pin.state == PinState.KNOCKED:
-                    # Knocked down pin — red X
+                    # Knocked down pin — red X with point value
                     cv2.drawMarker(debug_frame, (px, py), (255, 50, 50), 
                                    cv2.MARKER_TILTED_CROSS, 14, 2)
-                    cv2.putText(debug_frame, "X", (px + 8, py + 4),
-                               cv2.FONT_HERSHEY_SIMPLEX, 0.3, (255, 50, 50), 1, cv2.LINE_AA)
+                    cv2.putText(debug_frame, f"X({pin_val})", (px + 8, py + 4),
+                               cv2.FONT_HERSHEY_SIMPLEX, 0.35, (255, 80, 80), 1, cv2.LINE_AA)
                 elif pin.state == PinState.STANDING:
-                    # Standing pin — cyan circle with "P"
-                    cv2.circle(debug_frame, (px, py), 10, (0, 255, 255), 2)
-                    cv2.putText(debug_frame, "P", (px - 4, py + 4),
-                               cv2.FONT_HERSHEY_SIMPLEX, 0.3, (0, 255, 255), 1, cv2.LINE_AA)
+                    # Standing pin — red circle for middle red pin (5), ivory/white for outer pins (2, 3)
+                    pin_rgb = (255, 60, 60) if getattr(pin, "color", "white") == "red" else (245, 235, 200)
+                    cv2.circle(debug_frame, (px, py), 10, pin_rgb, 2)
+                    cv2.putText(debug_frame, str(pin_val), (px - 4, py + 4),
+                               cv2.FONT_HERSHEY_SIMPLEX, 0.35, pin_rgb, 1, cv2.LINE_AA)
                 else:
                     # Unknown — gray question mark
                     cv2.circle(debug_frame, (px, py), 10, (150, 150, 150), 1)
@@ -376,10 +444,11 @@ class Pipeline:
             standing = self.pin_detector.standing_count if self.pin_detector else "?"
             knocked = self.pin_detector.knocked_count if self.pin_detector else "?"
             total_pins = len(self.pin_detector.pins) if self.pin_detector else "?"
+            carom_pts = stats.get("carom_points", {}).get(1, 0)
+            pin_pts = stats.get("pin_points", {}).get(1, 0)
             overlay_lines = [
-                f"Pins: {standing}/{total_pins} standing",
-                f"Knocked: {knocked}",
-                f"Score P1: {stats.get('pockets', {}).get(1, 0)}",
+                f"Pins: {standing}/{total_pins} standing (Knocked: {knocked})",
+                f"Score P1: {stats.get('pockets', {}).get(1, 0)} (Fa: {pin_pts}p, Karambol: {carom_pts}p)",
                 f"Score P2: {stats.get('pockets', {}).get(2, 0)}",
                 f"Collisions: {stats.get('total_collisions', 0)}",
             ]

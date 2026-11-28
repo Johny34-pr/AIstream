@@ -6,7 +6,7 @@ Tests cover:
 - get_summary() generates complete match summary
 - Summary includes total duration and final statistics
 - Summary output is JSON-compatible (serializable)
-- JSON file persistence (Requirement 10.4)
+- JSON file persistence
 """
 
 import json
@@ -193,7 +193,7 @@ class TestGetSummary:
 
 
 class TestJsonPersistence:
-    """Tests for JSON file persistence (Requirement 10.4)."""
+    """Tests for JSON file persistence."""
 
     def test_persists_summary_to_json_file(self):
         """get_summary should persist the summary to a JSON file."""
@@ -278,7 +278,7 @@ class TestJsonPersistence:
         assert engine.output_dir == "/tmp/custom_output"
 
 
-# --- Tests for Task 10.2: Event processing and shot detection ---
+# --- Event processing and shot detection ---
 
 from dataclasses import dataclass
 from typing import Tuple
@@ -682,3 +682,39 @@ class TestStatsEngineOutput:
         stats["pockets"][1] = 999
         internal_stats = engine._get_stats_dict()
         assert internal_stats["pockets"][1] == 0
+
+    def test_sqlite_database_and_foul_tracking(self):
+        """Verify SQLite database persistence and foul (szabálytalanság) tracking."""
+        import tempfile
+        from cv.src.pipeline.events import CollisionEvent, PinKnockdownEvent
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            engine = StatsEngine(output_dir=tmpdir)
+            engine.set_match_metadata("hun_sqlite_test", "5pin")
+
+            # Score a 5-point middle red pin for Player 1 and record a foul for Player 2
+            pin_ev = PinKnockdownEvent(pin_name="pin_3", pin_value=5, pin_color="red", player=1, frame_id=10)
+            foul_ev = CollisionEvent(
+                track_id_1=1,
+                track_id_2=2,
+                ball_1_color="yellow",
+                ball_2_color="red",
+                is_red_ball_hit=False,
+                points=0,
+                player=2,
+                is_foul=True,
+                foul_reason="Szabálytalan lökés",
+                frame_id=25,
+            )
+            stats = engine.update([pin_ev, foul_ev])
+            assert stats["pockets"][1] == 5
+            assert stats["fouls"][2] == 1
+
+            engine.get_summary()
+            matches = engine.db.get_recent_matches()
+            assert len(matches) == 1
+            assert matches[0]["match_id"] == "hun_sqlite_test"
+            assert matches[0]["p1_score"] == 5
+            assert matches[0]["p2_fouls"] == 1
+            events_db = engine.db.get_match_events("hun_sqlite_test")
+            assert len(events_db) == 2

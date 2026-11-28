@@ -5,6 +5,7 @@ with graceful degradation when the connection is unavailable. Always accumulates
 session data and writes to a JSON file on close() as a file export fallback.
 """
 
+from dataclasses import asdict, is_dataclass
 import json
 import logging
 import time
@@ -139,13 +140,25 @@ class Exporter:
         """
         self._match_id = match_id
 
+    @staticmethod
+    def _serialize_event(ev: Any) -> Any:
+        """Convert dataclass Event objects into JSON-serializable dicts while keeping dicts unchanged."""
+        if isinstance(ev, dict):
+            return ev
+        if is_dataclass(ev):
+            d = asdict(ev)
+            if "position" in d and isinstance(d["position"], (list, tuple)):
+                d["position"] = [float(x) for x in d["position"]]
+            return d
+        return ev
+
     def publish(self, payload: Dict[str, Any]) -> None:
         """Buffer events and publish at the configured rate.
 
         Events from the payload are added to the internal buffer. When the
         publish interval has elapsed, all buffered events are sent as a batch.
         If no events occurred since the last publish, a heartbeat message is
-        sent containing only the current stats (Requirement 11.3).
+        sent containing only the current stats.
 
         All events are also accumulated in the session for file export on close().
 
@@ -154,7 +167,7 @@ class Exporter:
                      and optionally 'frame_id' (int).
         """
         # Buffer incoming events
-        events = payload.get("events", [])
+        events = [self._serialize_event(e) for e in payload.get("events", [])]
         if events:
             self._event_buffer.extend(events)
             # Accumulate for file export
